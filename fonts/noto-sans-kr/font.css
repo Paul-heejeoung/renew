@@ -107,14 +107,6 @@
   font-style: normal;
   font-display: swap;
   font-weight: 100 900;
-  src: url(./files/noto-sans-kr-42-wght-normal.woff2) format('woff2-variations');
-  unicode-range: U+bb90-bba3,U+bba5-bbab,U+bbad-bbbf,U+bbc1-bbf7,U+bbfa-bbfb,U+bbfd-bbfe,U+bc01-bc07,U+bc09-bc0a,U+bc0e,U+bc10,U+bc12-bc13,U+bc17,U+bc19-bc1a,U+bc1e,U+bc20-bc23,U+bc26,U+bc28,U+bc2a-bc2c,U+bc2e-bc2f,U+bc32-bc33,U+bc35-bc37,U+bc39-bc3f,U+bc41-bc42,U+bc44,U+bc46-bc48,U+bc4a-bc4d;
-}
-@font-face {
-  font-family: 'Noto Sans KR Variable';
-  font-style: normal;
-  font-display: swap;
-  font-weight: 100 900;
   src: url(./files/noto-sans-kr-43-wght-normal.woff2) format('woff2-variations');
   unicode-range: U+bae6-bafb,U+bafd-bb17,U+bb19-bb33,U+bb37,U+bb39-bb3a,U+bb3d-bb43,U+bb45-bb46,U+bb48,U+bb4a-bb4f,U+bb51-bb53,U+bb55-bb57,U+bb59-bb62,U+bb64-bb8f;
 }
