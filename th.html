@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>내부 검토용 화면</title>
+<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><meta name="format-detection" content="telephone=no">
+<link rel="icon" href="data:,">
+<style id="lock-css">
+*{box-sizing:border-box;margin:0}body{min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:24px;background:#fff;color:#17181b;font:16px/1.6 system-ui,-apple-system,sans-serif;word-break:keep-all}
+#lock{width:100%;max-width:360px;display:grid;gap:12px}#lock h1{font-size:20px;line-height:1.4}#lock p{color:#53565e}
+#lock label{font-size:14px;font-weight:600}#lock input{display:block;width:100%;min-height:48px;margin-top:4px;padding:8px 12px;border:1.5px solid #7a7d84;border-radius:8px;font:400 16px/1.6 system-ui,-apple-system,sans-serif}
+#lock button{min-height:48px;border:0;border-radius:8px;background:#1f45b8;color:#fff;font:600 16px/1.3 system-ui,-apple-system,sans-serif;cursor:pointer}#lock button:disabled{opacity:.6}
+#lock [role=alert]{color:#a30f33;font-weight:600}#lock [role=alert]:empty,#lock [role=status]:empty{display:none}:focus-visible{outline:3px solid #1f45b8;outline-offset:2px}[hidden]{display:none!important}
+</style></head>
+<body data-base="/renew" data-salt="Xzm4A3E+nGNeK3rbduigug==" data-rounds="600000" data-check="EH8PZ5RsaRGNOvL8/SK6YWOIBBx6fVkfMtk4Zv73ylP+DAJNzWypjQiMftZNGRw6v/Mp">
+<main id="lock"><h1>내부 검토용 화면입니다</h1><p id="say" role="status"></p>
+<form id="ask" class="stack" hidden style="display:grid;gap:12px"><p>받은 코드를 넣으면 열립니다.</p><label>코드<input id="code" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-describedby="bad"></label><button>열기</button></form>
+<p id="bad" role="alert"></p><noscript><p>자바스크립트를 켜야 열립니다.</p></noscript></main>
+<script>
+(() => {
+  // 잠그는 짝은 만드는 도구의 lock.mjs. 여기에는 푸는 일만 있고, 화면 내용은 한 글자도 없다.
+  const S = document.body.dataset, $ = (i) => document.getElementById(i), KEY = "rv:" + S.base + ":key", te = new TextEncoder(), C = window.crypto && crypto.subtle;
+  const b64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0)), hex = (b) => Array.from(new Uint8Array(b), (x) => x.toString(16).padStart(2, "0")).join("");
+  const keep = { get() { try { const [s, m] = (localStorage.getItem(KEY) || "").split("|"); return s === S.salt ? m : null; } catch { return null; } }, set(v) { try { v ? localStorage.setItem(KEY, S.salt + "|" + v) : localStorage.removeItem(KEY); } catch {} } };
+  const say = (t) => ($("say").textContent = t), bad = (t) => ($("bad").textContent = t);
+  const tidy = (s) => { s = s.normalize("NFKC").toLowerCase().replace(/\p{Pd}/gu, "-"); return (/(?:^|[^a-z0-9-])([a-z0-9]{4}-[a-z0-9]{4}-[a-z0-9]{4})(?![a-z0-9-])/.exec(s)?.[1] ?? s).replace(/[^a-z0-9]+/g, ""); };
+  let enc, name;
+  async function keys(master) {
+    const m = await C.importKey("raw", master, "HKDF", false, ["deriveBits", "deriveKey"]), way = (use) => ({ name: "HKDF", hash: "SHA-256", salt: new Uint8Array(), info: te.encode(use) });
+    enc = await C.importKey("raw", await C.deriveBits(way("enc"), m, 256), "AES-GCM", false, ["decrypt"]);
+    name = await C.importKey("raw", await C.deriveBits(way("name"), m, 256), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  }
+  const master = async (code) => new Uint8Array(await C.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: b64(S.salt), iterations: +S.rounds }, await C.importKey("raw", te.encode(tidy(code)), "PBKDF2", false, ["deriveBits"]), 256));
+  async function unseal(n, f) {
+    const p = new Uint8Array(await C.decrypt({ name: "AES-GCM", iv: f.subarray(0, 12), additionalData: te.encode(n) }, enc, f.subarray(12)));
+    return p[0] ? new Uint8Array(await new Response(new Blob([p.subarray(1)]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer()) : p.subarray(1);
+  }
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  async function open(n) {
+    const h = hex(await C.sign("HMAC", name, te.encode(n))), url = `${S.base}/d/${h.slice(0, 2)}/${h.slice(2, 34)}`;
+    for (let i = 0; ; i++) try { const r = await fetch(url); if (!r.ok) throw Object.assign(new Error("받지 못함 " + r.status), { status: r.status }); return await unseal(n, new Uint8Array(await r.arrayBuffer())); } catch (e) { if (i > 1 || e.status === 404) throw e; await wait(400 * (i + 1)); }
+  }
+  const read = async (n) => JSON.parse(new TextDecoder().decode(await open(n)));
+  const right = () => unseal("check", b64(S.check)).then(() => true, () => false);
+  const ask = () => { say(""); $("ask").hidden = false; $("code").focus(); };
+  async function start() {
+    say("화면을 불러오는 중입니다.");
+    try { const app = await read("app"); if (location.hash.startsWith("#k=")) history.replaceState(history.state, "", location.pathname + location.search); new Function("RV", app.js)({ open, read, app, base: S.base, forget: () => keep.set(null) }); }
+    catch (e) { console.error(e); say(""); bad("화면을 불러오지 못했습니다. 인터넷 연결을 확인하고 새로 고침해 주세요."); }
+  }
+  async function tryCode(code) {
+    bad(""); say("코드를 확인하는 중입니다. 휴대폰에서는 몇 초 걸릴 수 있습니다."); $("ask").querySelector("button").disabled = true; await wait(30); // 기다린다는 글이 먼저 그려지게
+    const m = await master(code); await keys(m); const ok = await right(); $("ask").querySelector("button").disabled = false;
+    if (!ok) { ask(); $("code").select(); return bad("코드가 맞지 않습니다. 받은 글에서 코드를 다시 확인해 주세요."); }
+    $("ask").hidden = true; keep.set(btoa(String.fromCharCode(...m))); return start();
+  }
+  $("ask").onsubmit = (e) => { e.preventDefault(); const v = $("code").value; tidy(v).length > 7 ? tryCode(v) : bad(/[ㄱ-ㅎㅏ-ㅣ가-힣]/.test(v) ? "한글로 적혔습니다. 영문으로 바꿔 코드를 다시 넣어 주세요." : v.trim() ? "코드가 짧습니다. 받은 글에서 코드를 다시 확인해 주세요." : "코드를 넣어 주세요."); };
+  addEventListener("hashchange", () => { if ($("ask") && location.hash.startsWith("#k=")) location.reload(); }); // 틀린 코드로 열어 둔 창에 맞는 링크를 붙여 넣었을 때
+  (async () => {
+    if (!C || typeof DecompressionStream === "undefined") return bad("이 브라우저에서는 열 수 없습니다. 크롬이나 사파리의 최신 판에서 이 주소를 열어 주세요.");
+    const h = /^#k=(.+)$/.exec(location.hash), old = keep.get();
+    if (old) { await keys(b64(old)); if (await right()) return start(); keep.set(null); }
+    if (h) { let c = h[1]; try { c = decodeURIComponent(c); } catch {} return tryCode(c); }
+    ask();
+  })().catch((e) => { console.error(e); say(""); bad("열지 못했습니다. 새로 고침해 주세요."); });
+})();
+</script></body></html>

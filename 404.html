@@ -20,7 +20,7 @@
   const b64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0)), hex = (b) => Array.from(new Uint8Array(b), (x) => x.toString(16).padStart(2, "0")).join("");
   const keep = { get() { try { const [s, m] = (localStorage.getItem(KEY) || "").split("|"); return s === S.salt ? m : null; } catch { return null; } }, set(v) { try { v ? localStorage.setItem(KEY, S.salt + "|" + v) : localStorage.removeItem(KEY); } catch {} } };
   const say = (t) => ($("say").textContent = t), bad = (t) => ($("bad").textContent = t);
-  const tidy = (s) => s.normalize("NFKC").replace(/[\s\p{Pd}]+/gu, "").toLowerCase();
+  const tidy = (s) => { s = s.normalize("NFKC").toLowerCase().replace(/\p{Pd}/gu, "-"); return (/(?:^|[^a-z0-9-])([a-z0-9]{4}-[a-z0-9]{4}-[a-z0-9]{4})(?![a-z0-9-])/.exec(s)?.[1] ?? s).replace(/[^a-z0-9]+/g, ""); };
   let enc, name;
   async function keys(master) {
     const m = await C.importKey("raw", master, "HKDF", false, ["deriveBits", "deriveKey"]), way = (use) => ({ name: "HKDF", hash: "SHA-256", salt: new Uint8Array(), info: te.encode(use) });
@@ -51,7 +51,7 @@
     if (!ok) { ask(); $("code").select(); return bad("코드가 맞지 않습니다. 받은 글에서 코드를 다시 확인해 주세요."); }
     $("ask").hidden = true; keep.set(btoa(String.fromCharCode(...m))); return start();
   }
-  $("ask").onsubmit = (e) => { e.preventDefault(); const v = $("code").value; tidy(v) ? tryCode(v) : bad("코드를 넣어 주세요."); };
+  $("ask").onsubmit = (e) => { e.preventDefault(); const v = $("code").value; tidy(v).length > 7 ? tryCode(v) : bad(/[ㄱ-ㅎㅏ-ㅣ가-힣]/.test(v) ? "한글로 적혔습니다. 영문으로 바꿔 코드를 다시 넣어 주세요." : v.trim() ? "코드가 짧습니다. 받은 글에서 코드를 다시 확인해 주세요." : "코드를 넣어 주세요."); };
   addEventListener("hashchange", () => { if ($("ask") && location.hash.startsWith("#k=")) location.reload(); }); // 틀린 코드로 열어 둔 창에 맞는 링크를 붙여 넣었을 때
   (async () => {
     if (!C || typeof DecompressionStream === "undefined") return bad("이 브라우저에서는 열 수 없습니다. 크롬이나 사파리의 최신 판에서 이 주소를 열어 주세요.");
